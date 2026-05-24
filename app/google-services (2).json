@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "291014811510",
+    "project_id": "nutrisee-cd955",
+    "storage_bucket": "nutrisee-cd955.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:291014811510:android:66da058b01a99f9b192457",
+        "android_client_info": {
+          "package_name": "com.example.nutriSee"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDQZfFWyhH_DXQcwgIZoUny4YQQE8msMy4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

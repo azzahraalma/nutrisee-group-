@@ -7,7 +7,7 @@
 
     <fragment
         android:id="@+id/diaryFragment"
-        android:name="com.example.nutrisee.ui.DiaryFragment"
+        android:name="com.example.nutriSee.ui.DiaryFragment"
         android:label="Diary"
         tools:layout="@layout/fragment_diary">
 
@@ -19,7 +19,7 @@
 
     <fragment
         android:id="@+id/tambahMakananFragment"
-        android:name="com.example.nutrisee.ui.TambahDataFragment"
+        android:name="com.example.nutriSee.ui.TambahDataFragment"
         android:label="Tambah Makanan"
         tools:layout="@layout/fragment_tambah_data" />
 
