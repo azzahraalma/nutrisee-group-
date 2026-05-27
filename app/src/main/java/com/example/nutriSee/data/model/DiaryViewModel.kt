@@ -1,4 +1,4 @@
-package com.example.nutriSee.ui
+package com.example.nutriSee.data.model
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -6,33 +6,21 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.example.nutriSee.FirebaseManager
-import com.example.nutriSee.data.AppDatabase
-import com.example.nutriSee.data.model.DiaryItem
-import com.example.nutriSee.data.model.toDiaryItem
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.example.nutriSee.data.model.DiaryViewModel
 
 class DiaryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    private val db  = AppDatabase.getInstance(application)
 
-    private val userId: Int
-        get() {
-            val prefs = getApplication<Application>()
-                .getSharedPreferences("user_prefs", android.content.Context.MODE_PRIVATE)
-            return prefs.getInt("USER_ID", 1)
-        }
-
-    // uid Firebase dari current user
     private val uid: String
         get() = FirebaseManager.auth.currentUser?.uid ?: ""
 
-    // ── State ─────────────────────────────────────────────────────────────────
     private val _selectedDate = MutableLiveData(getTodayString())
     val selectedDate: LiveData<String> = _selectedDate
 
@@ -55,7 +43,6 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
         selectDate(getTodayString())
     }
 
-    // ── Public ────────────────────────────────────────────────────────────────
     fun getTodayString(): String = sdf.format(Date())
 
     fun selectDate(tanggal: String) {
@@ -65,80 +52,103 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteAllForDate(tanggal: String) {
         viewModelScope.launch {
-            // Hapus aktivitas dari Room
-            db.activityLogDao().deleteByUserAndDate(userId, tanggal)
-
-            // Hapus food logs dari Firebase
             val currentUid = uid
-            if (currentUid.isNotEmpty()) {
-                try {
-                    val (start, end) = dateStringToRange(tanggal)
-                    val snapshot = FirebaseManager.db
-                        .collection("users").document(currentUid)
-                        .collection("foodLogs")
-                        .whereGreaterThanOrEqualTo("tanggal", start)
-                        .whereLessThanOrEqualTo("tanggal", end)
-                        .get()
-                        .await()
+            if (currentUid.isEmpty()) return@launch
 
-                    for (doc in snapshot.documents) {
-                        doc.reference.delete().await()
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+            try {
+                val (start, end) = dateStringToRange(tanggal)
+
+                // Hapus foodLogs
+                val foodSnap = FirebaseManager.db
+                    .collection("users").document(currentUid)
+                    .collection("foodLogs")
+                    .whereGreaterThanOrEqualTo("tanggal", start)
+                    .whereLessThanOrEqualTo("tanggal", end)
+                    .get().await()
+                for (doc in foodSnap.documents) doc.reference.delete().await()
+
+                // Hapus activityLogs
+                val actSnap = FirebaseManager.db
+                    .collection("users").document(currentUid)
+                    .collection("activityLogs")
+                    .whereEqualTo("tanggal", tanggal)
+                    .get().await()
+                for (doc in actSnap.documents) doc.reference.delete().await()
+
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
 
             loadLogs(tanggal)
         }
     }
 
-    // ── Private ───────────────────────────────────────────────────────────────
     private fun loadLogs(tanggal: String) {
         _isLoading.value = true
         viewModelScope.launch {
+            val currentUid = uid
+            if (currentUid.isEmpty()) {
+                _isLoading.postValue(false)
+                return@launch
+            }
+
             try {
                 val (start, end) = dateStringToRange(tanggal)
 
-                // ── Makanan dari Firebase ──────────────────────────────────
+                // Load makanan dari Firestore
                 val foodItems = mutableListOf<DiaryItem.Makanan>()
-                val currentUid = uid
-                if (currentUid.isNotEmpty()) {
-                    try {
-                        val snapshot = FirebaseManager.db
-                            .collection("users").document(currentUid)
-                            .collection("foodLogs")
-                            .whereGreaterThanOrEqualTo("tanggal", start)
-                            .whereLessThanOrEqualTo("tanggal", end)
-                            .get()
-                            .await()
+                try {
+                    val snap = FirebaseManager.db
+                        .collection("users").document(currentUid)
+                        .collection("foodLogs")
+                        .whereGreaterThanOrEqualTo("tanggal", start)
+                        .whereLessThanOrEqualTo("tanggal", end)
+                        .get().await()
 
-                        for (doc in snapshot.documents) {
-                            val d = doc.data ?: continue
-                            foodItems.add(
-                                DiaryItem.Makanan(
-                                    id       = doc.id.hashCode().toLong(),
-                                    nama     = d["nama"] as? String ?: "",
-                                    kategori = d["kategori"] as? String ?: "",
-                                    kalori   = (d["kalori"] as? Number)?.toDouble() ?: 0.0,
-                                    porsi    = (d["porsi"] as? Number)?.toInt() ?: 1,
-                                    waktuMs  = (d["tanggal"] as? Number)?.toLong() ?: start
-                                )
+                    for (doc in snap.documents) {
+                        val d = doc.data ?: continue
+                        foodItems.add(
+                            DiaryItem.Makanan(
+                                id       = doc.id.hashCode().toLong(),
+                                nama     = d["nama"] as? String ?: "",
+                                kategori = d["kategori"] as? String ?: "",
+                                kalori   = (d["kalori"] as? Number)?.toDouble() ?: 0.0,
+                                porsi    = (d["porsi"] as? Number)?.toInt() ?: 1,
+                                waktuMs  = (d["tanggal"] as? Number)?.toLong() ?: start
                             )
-                        }
-                    } catch (e: Exception) {
-                        e.printStackTrace()
+                        )
                     }
+                } catch (e: Exception) {
+                    e.printStackTrace()
                 }
 
-                // ── Aktivitas dari Room DB ─────────────────────────────────
-                val activityLogs  = db.activityLogDao().getByUserAndDate(userId, tanggal)
-                val activityItems = activityLogs.map { it.toDiaryItem() }
+                // Load aktivitas dari Firestore
+                val activityItems = mutableListOf<DiaryItem.Aktivitas>()
+                try {
+                    val snap = FirebaseManager.db
+                        .collection("users").document(currentUid)
+                        .collection("activityLogs")
+                        .whereEqualTo("tanggal", tanggal)
+                        .get().await()
 
-                // ── Gabung & sort ──────────────────────────────────────────
-                val all = (foodItems + activityItems)
-                    .sortedByDescending { it.waktuMs }
+                    for (doc in snap.documents) {
+                        val d = doc.data ?: continue
+                        activityItems.add(
+                            DiaryItem.Aktivitas(
+                                id             = doc.id.hashCode().toLong(),
+                                nama           = d["nama"] as? String ?: "",
+                                icon           = d["icon"] as? String ?: "🏃",
+                                kaloriTerbakar = (d["kaloriTerbakar"] as? Number)?.toDouble() ?: 0.0,
+                                durasiMenit    = (d["durasiMenit"] as? Number)?.toInt() ?: 0,
+                                waktuMs        = (d["waktuMs"] as? Number)?.toLong() ?: start
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
 
+                val all = (foodItems + activityItems).sortedByDescending { it.waktuMs }
                 _diaryItems.postValue(all)
 
                 val masuk  = foodItems.sumOf    { it.kalori }.toInt()

@@ -100,6 +100,7 @@
 
                     </LinearLayout>
 
+                    <!-- Foto Profil -->
                     <ImageView
                         android:id="@+id/ivProfilePhoto"
                         android:layout_width="110dp"
@@ -111,6 +112,29 @@
                         android:clipToOutline="true"
                         android:elevation="8dp"
                         android:contentDescription="Foto Profil" />
+
+                    <!-- Tombol Kamera -->
+                    <FrameLayout
+                        android:id="@+id/btnEditFoto"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_gravity="top|center_horizontal"
+                        android:layout_marginTop="85dp"
+                        android:layout_marginStart="70dp"
+                        android:background="@drawable/bg_camera_btn"
+                        android:elevation="12dp"
+                        android:clickable="true"
+                        android:focusable="true">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_camera"
+                            android:tint="#FFFFFF"
+                            android:contentDescription="Edit Foto" />
+
+                    </FrameLayout>
 
                 </FrameLayout>
 
@@ -354,7 +378,7 @@
 
     </LinearLayout>
 
-    <!-- NAV-->
+    <!-- NAV -->
     <com.google.android.material.bottomappbar.BottomAppBar
         android:id="@+id/bottomAppBar"
         android:layout_width="match_parent"

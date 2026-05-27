@@ -1,4 +1,4 @@
-package com.example.nutriSee.ui
+package com.example.nutriSee
 
 import android.animation.ValueAnimator
 import android.content.Intent
@@ -17,18 +17,14 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import com.example.nutriSee.FirebaseManager
-import com.example.nutriSee.R
-import com.example.nutriSee.data.AppDatabase
 import com.example.nutriSee.databinding.ActivityHomeBinding
+import com.example.nutriSee.ui.TambahDataFragment
 import com.github.mikephil.charting.components.Legend
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet
 import com.google.firebase.firestore.Query
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -42,7 +38,7 @@ class HomeActivity : AppCompatActivity() {
     private var selectedWeightDays: Int = 7
 
     private var targetCalories: Int = 1500
-    private var targetBerat: Float  = 0f
+    private var targetBerat: Float = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -147,7 +143,6 @@ class HomeActivity : AppCompatActivity() {
                 val jenisKelamin = doc.getString("jenisKelamin") ?: "Laki-laki"
 
                 targetBerat = target
-
                 val umur = hitungUmur(tglLahir)
 
                 val bmr = if (jenisKelamin.contains("perempuan", ignoreCase = true) ||
@@ -204,12 +199,12 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun loadTodayNutrition() {
-        val startOfDay = getStartOfDayMillis()
-        val endOfDay   = startOfDay + 24 * 60 * 60 * 1000L
+        val startOfDay  = getStartOfDayMillis()
+        val endOfDay    = startOfDay + 24 * 60 * 60 * 1000L
         val todayString = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
             .format(java.util.Date(startOfDay))
 
-        // ── Load makanan dari Firebase ────────────────────────────────────────
+        // Load makanan dari Firebase
         FirebaseManager.db.collection("users").document(uid)
             .collection("foodLogs")
             .whereGreaterThanOrEqualTo("tanggal", startOfDay)
@@ -271,18 +266,20 @@ class HomeActivity : AppCompatActivity() {
                 })
             }
 
-        // ── Load aktivitas dari Room DB ───────────────────────────────────────
-        lifecycleScope.launch {
-            try {
-                val db           = AppDatabase.getInstance(this@HomeActivity)
-                val activityLogs = db.activityLogDao().getByUserAndDate(userId, todayString)
-                val totalBurned  = activityLogs.sumOf { it.kaloriTerbakar }.toInt()
+        // Load aktivitas dari Firebase
+        FirebaseManager.db.collection("users").document(uid)
+            .collection("activityLogs")
+            .whereEqualTo("tanggal", todayString)
+            .get()
+            .addOnSuccessListener { snap ->
+                val totalBurned = snap.documents.sumOf {
+                    it.getDouble("kaloriTerbakar") ?: 0.0
+                }.toInt()
                 binding.txtBurned.text = totalBurned.toString()
-            } catch (e: Exception) {
-                e.printStackTrace()
+            }
+            .addOnFailureListener {
                 binding.txtBurned.text = "0"
             }
-        }
     }
 
     private fun ensureInitialWeightSeeded(profileWeight: Float) {
@@ -427,7 +424,7 @@ class HomeActivity : AppCompatActivity() {
                 .collection("weightHistory")
                 .add(data)
                 .addOnSuccessListener {
-                    Toast.makeText(this, "✅ Berat ${berat}kg berhasil dicatat!", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Berat ${berat}kg berhasil dicatat!", Toast.LENGTH_SHORT).show()
                     loadWeightChart(selectedWeightDays)
                 }
                 .addOnFailureListener { e ->

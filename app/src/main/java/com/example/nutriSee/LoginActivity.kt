@@ -1,14 +1,15 @@
 package com.example.nutriSee
 
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StyleSpan
+import android.view.WindowManager
 import android.widget.Toast
 import com.example.nutriSee.databinding.ActivityLoginBinding
-import com.example.nutriSee.ui.HomeActivity
 
 class LoginActivity : BaseActivity() {
 
@@ -18,6 +19,22 @@ class LoginActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
+
+        val rootView = binding.root
+        rootView.viewTreeObserver.addOnGlobalLayoutListener {
+            val rect = Rect()
+            rootView.getWindowVisibleDisplayFrame(rect)
+            val screenHeight = rootView.rootView.height
+            val keypadHeight = screenHeight - rect.bottom
+
+            if (keypadHeight > screenHeight * 0.15f) {
+                rootView.scrollTo(0, keypadHeight + 170)
+            } else {
+                rootView.scrollTo(0, 0)
+            }
+        }
 
         setupSpannable()
         setupClickListeners()
@@ -63,7 +80,6 @@ class LoginActivity : BaseActivity() {
                 val uid = result.user?.uid ?: return@addOnSuccessListener
                 SessionManager.saveSession(this, uid.hashCode())
 
-                // Cek profil di Firestore
                 FirebaseManager.db.collection("users")
                     .document(uid)
                     .collection("profile")

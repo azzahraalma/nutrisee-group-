@@ -10,15 +10,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import com.example.nutriSee.FirebaseManager
 import com.example.nutriSee.databinding.FragmentTambahAktivitasBinding
-import com.example.nutriSee.data.AppDatabase
-import com.example.nutriSee.data.ActivityLog
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,7 +25,8 @@ class TambahAktivitasFragment : Fragment() {
     private var _binding: FragmentTambahAktivitasBinding? = null
     private val binding get() = _binding!!
 
-    private var userId: Int = 1
+    private var userId: Int = -1
+    private var uid: String = ""
     private var beratBadan: Double = 60.0
     private var durasi: Int = 1
     private var selectedIntensitas = "Sedang"
@@ -83,11 +81,13 @@ class TambahAktivitasFragment : Fragment() {
         ActivityItem("Bersih-bersih rumah", "🧹", "Harian",  2.0,  3.3,  4.0),
     )
 
+    // "Semua" dipindah ke paling akhir
     private val categories by lazy {
-        listOf("Semua") + activityCatalog.map { it.kategori }.distinct()
+        activityCatalog.map { it.kategori }.distinct() + listOf("Semua")
     }
 
-    private var displayedActivities = activityCatalog.toList()
+    // Default tampilkan Kardio dulu, bukan semua
+    private var displayedActivities = activityCatalog.filter { it.kategori == "Kardio" }
     private lateinit var activityAdapter: ActivityPickerAdapter
 
     override fun onCreateView(
@@ -100,7 +100,10 @@ class TambahAktivitasFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        userId = arguments?.getInt("USER_ID", 1) ?: 1
+
+        userId = arguments?.getInt("USER_ID", -1) ?: -1
+        if (userId == -1) userId = requireActivity().intent.getIntExtra("USER_ID", -1)
+        uid = FirebaseManager.auth.currentUser?.uid ?: ""
 
         fetchBeratBadan()
         setupCategoryChips()
@@ -116,51 +119,48 @@ class TambahAktivitasFragment : Fragment() {
     }
 
     private fun fetchBeratBadan() {
-        lifecycleScope.launch {
-            try {
-                val db = AppDatabase.getInstance(requireContext())
-                beratBadan = db.userProfileDao().getProfileByUserId(userId)?.berat?.toDouble() ?: 60.0
-            } catch (e: Exception) {
-                beratBadan = 60.0
+        if (uid.isEmpty()) return
+        FirebaseManager.db
+            .collection("users").document(uid)
+            .collection("profile").document("data")
+            .get()
+            .addOnSuccessListener { doc ->
+                beratBadan = doc.getDouble("berat") ?: 60.0
+                updateKaloriDisplay()
             }
-            updateKaloriDisplay()
-        }
+            .addOnFailureListener {
+                beratBadan = 60.0
+                updateKaloriDisplay()
+            }
     }
 
     private fun setupCategoryChips() {
         val chipGroup = binding.chipGroupKategori
         chipGroup.removeAllViews()
+
         categories.forEachIndexed { index, cat ->
             val chip = com.google.android.material.chip.Chip(requireContext()).apply {
                 text = cat
                 isCheckable = true
-                isChecked = index == 0
+                isChecked = index == 0  // Kardio selected by default
                 chipStrokeWidth = 2f
                 chipStrokeColor = android.content.res.ColorStateList.valueOf(Color.parseColor("#0D7A45"))
 
                 if (index == 0) {
-                    setChipBackgroundColor(
-                        android.content.res.ColorStateList.valueOf(Color.parseColor("#0D7A45"))
-                    )
+                    setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.parseColor("#0D7A45")))
                     setTextColor(Color.WHITE)
                 } else {
-                    setChipBackgroundColor(
-                        android.content.res.ColorStateList.valueOf(Color.WHITE)  // ← putih
-                    )
+                    setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.WHITE))
                     setTextColor(Color.parseColor("#0D7A45"))
                 }
 
                 setOnCheckedChangeListener { _, isChecked ->
                     if (isChecked) {
-                        setChipBackgroundColor(
-                            android.content.res.ColorStateList.valueOf(Color.parseColor("#0D7A45"))
-                        )
+                        setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.parseColor("#0D7A45")))
                         setTextColor(Color.WHITE)
                         filterByCategory(cat)
                     } else {
-                        setChipBackgroundColor(
-                            android.content.res.ColorStateList.valueOf(Color.WHITE)  // ← putih
-                        )
+                        setChipBackgroundColor(android.content.res.ColorStateList.valueOf(Color.WHITE))
                         setTextColor(Color.parseColor("#0D7A45"))
                     }
                 }
@@ -218,10 +218,7 @@ class TambahAktivitasFragment : Fragment() {
         }
     }
 
-    private fun updateIntensitasChipUI(
-        chips: List<Pair<TextView, String>>,
-        selected: TextView
-    ) {
+    private fun updateIntensitasChipUI(chips: List<Pair<TextView, String>>, selected: TextView) {
         chips.forEach { (chip, _) ->
             if (chip == selected) {
                 chip.setBackgroundResource(com.example.nutriSee.R.drawable.bg_chip_selected)
@@ -272,35 +269,46 @@ class TambahAktivitasFragment : Fragment() {
                 Toast.makeText(requireContext(), "Pilih aktivitas terlebih dahulu", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            if (userId <= 0) {
+            if (uid.isEmpty()) {
                 Toast.makeText(requireContext(), "Session error, silakan login ulang", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+
             val kaloriTerbakar = calculateKalori()
             val waktuSekarang  = System.currentTimeMillis()
-            val activityLog = ActivityLog(
-                userId         = userId,
-                nama           = act.name,
-                icon           = act.icon,
-                kaloriTerbakar = kaloriTerbakar,
-                durasiMenit    = durasi,
-                waktuMulai     = waktuSekarang,
-                waktuSelesai   = waktuSekarang,
-                tanggal        = sdf.format(Date(waktuSekarang))
+            val tanggal        = sdf.format(Date(waktuSekarang))
+
+            val logId = FirebaseManager.db
+                .collection("users").document(uid)
+                .collection("activityLogs").document().id
+
+            val data = hashMapOf(
+                "id"             to logId,
+                "nama"           to act.name,
+                "icon"           to act.icon,
+                "kategori"       to act.kategori,
+                "intensitas"     to selectedIntensitas,
+                "kaloriTerbakar" to kaloriTerbakar,
+                "durasiMenit"    to durasi,
+                "tanggal"        to tanggal,
+                "waktuMs"        to waktuSekarang
             )
-            lifecycleScope.launch {
-                try {
-                    AppDatabase.getInstance(requireContext()).activityLogDao().insert(activityLog)
+
+            FirebaseManager.db
+                .collection("users").document(uid)
+                .collection("activityLogs").document(logId)
+                .set(data)
+                .addOnSuccessListener {
                     Toast.makeText(
                         requireContext(),
                         "${act.icon} ${act.name} ($durasi menit) berhasil ditambahkan!",
                         Toast.LENGTH_SHORT
                     ).show()
                     (parentFragment as? TambahDataFragment)?.onDataSaved()
-                } catch (e: Exception) {
+                }
+                .addOnFailureListener { e ->
                     Toast.makeText(requireContext(), "Gagal simpan: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
-            }
         }
     }
 }
@@ -335,10 +343,7 @@ class ActivityPickerAdapter(
         val inner = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = android.view.Gravity.CENTER
-            setPadding(
-                (8 * dp).toInt(), (10 * dp).toInt(),
-                (8 * dp).toInt(), (10 * dp).toInt()
-            )
+            setPadding((8*dp).toInt(), (10*dp).toInt(), (8*dp).toInt(), (10*dp).toInt())
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -355,24 +360,18 @@ class ActivityPickerAdapter(
 
         inner.addView(tvName)
         card.addView(inner)
-
         return VH(tvName, card)
     }
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = getItem(position)
         val dp   = context.resources.displayMetrics.density
-
         holder.tvName.text = item.name
 
         val isSelected = position == selectedPos
         holder.card.strokeWidth = if (isSelected) (3f * dp).toInt() else (1.5f * dp).toInt()
-        holder.card.setCardBackgroundColor(
-            if (isSelected) Color.parseColor("#0D7A45") else Color.WHITE
-        )
-        holder.tvName.setTextColor(
-            if (isSelected) Color.WHITE else Color.parseColor("#0D7A45")
-        )
+        holder.card.setCardBackgroundColor(if (isSelected) Color.parseColor("#0D7A45") else Color.WHITE)
+        holder.tvName.setTextColor(if (isSelected) Color.WHITE else Color.parseColor("#0D7A45"))
 
         holder.card.setOnClickListener {
             val prev = selectedPos
@@ -385,14 +384,8 @@ class ActivityPickerAdapter(
 
     companion object {
         val DIFF = object : DiffUtil.ItemCallback<TambahAktivitasFragment.ActivityItem>() {
-            override fun areItemsTheSame(
-                a: TambahAktivitasFragment.ActivityItem,
-                b: TambahAktivitasFragment.ActivityItem
-            ) = a.name == b.name
-            override fun areContentsTheSame(
-                a: TambahAktivitasFragment.ActivityItem,
-                b: TambahAktivitasFragment.ActivityItem
-            ) = a == b
+            override fun areItemsTheSame(a: TambahAktivitasFragment.ActivityItem, b: TambahAktivitasFragment.ActivityItem) = a.name == b.name
+            override fun areContentsTheSame(a: TambahAktivitasFragment.ActivityItem, b: TambahAktivitasFragment.ActivityItem) = a == b
         }
     }
 }

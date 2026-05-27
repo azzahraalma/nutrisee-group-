@@ -3,6 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -25,27 +33,35 @@
         </activity>
 
         <activity android:name=".LoginActivity" android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustPan" />
 
         <activity android:name=".RegisterActivity" android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustPan" />
 
         <activity android:name=".ForgotPasswordActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".LengkapiProfilActivity" android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustPan" />
 
         <activity android:name=".MainActivity" android:exported="false" />
 
         <activity android:name=".HomeActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
-        <activity android:name=".ProfilActivity" />
+        <activity android:name=".ProfilActivity" android:exported="false" />
 
-        <activity android:name=".EditProfilActivity" />
+        <activity android:name=".EditProfilActivity" android:exported="false" />
 
-        <activity android:name=".BaseActivity" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.provider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
     </application>
 

@@ -1,5 +1,6 @@
-package com.example.nutriSee.ui
+package com.example.nutriSee
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,18 +15,32 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import com.example.nutriSee.FirebaseManager
-import com.example.nutriSee.R
-import com.example.nutriSee.SessionManager
 import com.example.nutriSee.databinding.ActivityEditProfilBinding
+import com.example.nutriSee.HomeActivity
+import com.example.nutriSee.ProfilActivity
 
 class EditProfilActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditProfilBinding
     private var userId: Int = -1
     private var uid: String = ""
+    private var cameraImageUri: Uri? = null
+
+    private val pickImageLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let { saveAndShowPhoto(it) }
+    }
+
+    private val takePhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        if (success) {
+            cameraImageUri?.let { saveAndShowPhoto(it) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +59,130 @@ class EditProfilActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadProfile()
+    }
+
+    private fun saveAndShowPhoto(uri: Uri) {
+        binding.ivProfilePhoto.setImageURI(uri)
+        FirebaseManager.db.collection("users")
+            .document(uid)
+            .collection("profile")
+            .document("data")
+            .update("fotoPath", uri.toString())
+            .addOnSuccessListener {
+                Toast.makeText(this, "Foto profil berhasil diperbarui!", Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener { e ->
+                Toast.makeText(this, "Gagal simpan foto: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+    }
+
+    private fun showFotoPickerDialog() {
+        val dp = resources.displayMetrics.density
+
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 28f * dp
+            }
+        }
+
+        val headerLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((24 * dp).toInt(), (24 * dp).toInt(), (24 * dp).toInt(), (16 * dp).toInt())
+        }
+        headerLayout.addView(TextView(this).apply {
+            text = "Ubah Foto Profil"
+            textSize = 20f
+            setTextColor(Color.parseColor("#0D7A45"))
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        })
+        headerLayout.addView(TextView(this).apply {
+            text = "Pilih sumber foto"
+            textSize = 13f
+            setTextColor(Color.parseColor("#7CB99A"))
+            setPadding(0, (4 * dp).toInt(), 0, 0)
+        })
+
+        val divider = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt())
+            setBackgroundColor(Color.parseColor("#E8F5EE"))
+        }
+
+        val optionLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
+        }
+
+        val dialog = AlertDialog.Builder(this).setView(rootLayout).create()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        fun makeOption(label: String, emoji: String, onClick: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (14 * dp).toInt(), 0, (14 * dp).toInt())
+            isClickable = true
+            isFocusable = true
+            addView(TextView(this@EditProfilActivity).apply {
+                text = emoji
+                textSize = 22f
+                setPadding(0, 0, (16 * dp).toInt(), 0)
+            })
+            addView(TextView(this@EditProfilActivity).apply {
+                text = label
+                textSize = 15f
+                setTextColor(Color.parseColor("#1A1A1A"))
+            })
+            setOnClickListener { onClick() }
+        }
+
+        optionLayout.addView(makeOption("Ambil Foto dari Kamera", "📷") {
+            dialog.dismiss()
+            val tempUri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "${packageName}.provider",
+                java.io.File(cacheDir, "profile_photo_${System.currentTimeMillis()}.jpg")
+            )
+            cameraImageUri = tempUri
+            takePhotoLauncher.launch(tempUri)
+        })
+
+        optionLayout.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt())
+            setBackgroundColor(Color.parseColor("#E8F5EE"))
+        })
+
+        optionLayout.addView(makeOption("Pilih dari Galeri", "🖼️") {
+            dialog.dismiss()
+            pickImageLauncher.launch("image/*")
+        })
+
+        val btnLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (24 * dp).toInt())
+        }
+        btnLayout.addView(TextView(this).apply {
+            text = "Batal"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#0D7A45"))
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                setStroke((2 * dp).toInt(), Color.parseColor("#0D7A45"))
+                cornerRadius = 50f * dp
+            }
+            layoutParams = LinearLayout.LayoutParams((120 * dp).toInt(), (44 * dp).toInt())
+            setOnClickListener { dialog.dismiss() }
+        })
+
+        rootLayout.addView(headerLayout)
+        rootLayout.addView(divider)
+        rootLayout.addView(optionLayout)
+        rootLayout.addView(btnLayout)
+
+        dialog.show()
     }
 
     private fun loadProfile() {
@@ -93,6 +232,9 @@ class EditProfilActivity : AppCompatActivity() {
     }
 
     private fun setupItemClicks() {
+        binding.btnEditFoto.setOnClickListener { showFotoPickerDialog() }
+        binding.ivProfilePhoto.setOnClickListener { showFotoPickerDialog() }
+
         binding.btnEditNama.setOnClickListener {
             showEditDialog(
                 title     = "Edit Nama",
@@ -187,7 +329,7 @@ class EditProfilActivity : AppCompatActivity() {
 
         val headerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((24*dp).toInt(), (24*dp).toInt(), (24*dp).toInt(), (16*dp).toInt())
+            setPadding((24 * dp).toInt(), (24 * dp).toInt(), (24 * dp).toInt(), (16 * dp).toInt())
         }
         headerLayout.addView(TextView(this).apply {
             text     = "Ganti Password"
@@ -199,17 +341,17 @@ class EditProfilActivity : AppCompatActivity() {
             text     = "Masukkan password lama dan password baru"
             textSize = 13f
             setTextColor(Color.parseColor("#7CB99A"))
-            setPadding(0, (4*dp).toInt(), 0, 0)
+            setPadding(0, (4 * dp).toInt(), 0, 0)
         })
 
         val divider = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1*dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt())
             setBackgroundColor(Color.parseColor("#E8F5EE"))
         }
 
         val inputLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((24*dp).toInt(), (20*dp).toInt(), (24*dp).toInt(), (8*dp).toInt())
+            setPadding((24 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
         }
 
         fun makeLabel(text: String, topPad: Int = 0) = TextView(this).apply {
@@ -217,7 +359,7 @@ class EditProfilActivity : AppCompatActivity() {
             textSize  = 13f
             setTextColor(Color.parseColor("#0D7A45"))
             typeface  = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setPadding(0, (topPad*dp).toInt(), 0, (8*dp).toInt())
+            setPadding(0, (topPad * dp).toInt(), 0, (8 * dp).toInt())
         }
 
         fun makeInput(hint: String) = EditText(this).apply {
@@ -226,7 +368,7 @@ class EditProfilActivity : AppCompatActivity() {
             textSize   = 16f
             setTextColor(Color.parseColor("#1A1A1A"))
             setHintTextColor(Color.parseColor("#AACABB"))
-            setPadding((16*dp).toInt(), (14*dp).toInt(), (16*dp).toInt(), (14*dp).toInt())
+            setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
             background = makeInputBg("#0D7A45")
         }
 
@@ -245,7 +387,7 @@ class EditProfilActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity     = Gravity.END
             weightSum   = 2f
-            setPadding((24*dp).toInt(), (16*dp).toInt(), (24*dp).toInt(), (24*dp).toInt())
+            setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (24 * dp).toInt())
         }
         val btnBatal = TextView(this).apply {
             text     = "Batal"
@@ -255,11 +397,11 @@ class EditProfilActivity : AppCompatActivity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
-                setStroke((2*dp).toInt(), Color.parseColor("#0D7A45"))
+                setStroke((2 * dp).toInt(), Color.parseColor("#0D7A45"))
                 cornerRadius = 50f * dp
             }
-            layoutParams = LinearLayout.LayoutParams(0, (48*dp).toInt(), 1f).apply {
-                marginEnd = (8*dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f).apply {
+                marginEnd = (8 * dp).toInt()
             }
         }
         val btnSimpan = TextView(this).apply {
@@ -272,8 +414,8 @@ class EditProfilActivity : AppCompatActivity() {
                 setColor(Color.parseColor("#0D7A45"))
                 cornerRadius = 50f * dp
             }
-            layoutParams = LinearLayout.LayoutParams(0, (48*dp).toInt(), 1f).apply {
-                marginStart = (8*dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f).apply {
+                marginStart = (8 * dp).toInt()
             }
         }
         btnLayout.addView(btnBatal)
@@ -316,7 +458,7 @@ class EditProfilActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val user = FirebaseManager.auth.currentUser ?: return@setOnClickListener
+            val user  = FirebaseManager.auth.currentUser ?: return@setOnClickListener
             val email = user.email ?: return@setOnClickListener
 
             val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, passwordLama)
@@ -324,7 +466,7 @@ class EditProfilActivity : AppCompatActivity() {
                 .addOnSuccessListener {
                     user.updatePassword(passwordBaru)
                         .addOnSuccessListener {
-                            Toast.makeText(this, "✅ Password berhasil diubah!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "Password berhasil diubah!", Toast.LENGTH_SHORT).show()
                             dialog.dismiss()
                         }
                         .addOnFailureListener { e ->
@@ -353,7 +495,7 @@ class EditProfilActivity : AppCompatActivity() {
 
         fun makeInputBg(strokeColor: String) = GradientDrawable().apply {
             setColor(Color.WHITE)
-            setStroke((2*dp).toInt(), Color.parseColor(strokeColor))
+            setStroke((2 * dp).toInt(), Color.parseColor(strokeColor))
             cornerRadius = 12f * dp
         }
 
@@ -367,7 +509,7 @@ class EditProfilActivity : AppCompatActivity() {
 
         val headerLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((24*dp).toInt(), (24*dp).toInt(), (24*dp).toInt(), (16*dp).toInt())
+            setPadding((24 * dp).toInt(), (24 * dp).toInt(), (24 * dp).toInt(), (16 * dp).toInt())
         }
         headerLayout.addView(TextView(this).apply {
             text     = title
@@ -379,24 +521,24 @@ class EditProfilActivity : AppCompatActivity() {
             text     = subtitle
             textSize = 13f
             setTextColor(Color.parseColor("#7CB99A"))
-            setPadding(0, (4*dp).toInt(), 0, 0)
+            setPadding(0, (4 * dp).toInt(), 0, 0)
         })
 
         val divider = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1*dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (1 * dp).toInt())
             setBackgroundColor(Color.parseColor("#E8F5EE"))
         }
 
         val inputLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding((24*dp).toInt(), (20*dp).toInt(), (24*dp).toInt(), (8*dp).toInt())
+            setPadding((24 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
         }
         inputLayout.addView(TextView(this).apply {
             text     = label
             textSize = 13f
             setTextColor(Color.parseColor("#0D7A45"))
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setPadding(0, 0, 0, (8*dp).toInt())
+            setPadding(0, 0, 0, (8 * dp).toInt())
         })
 
         val etInput = EditText(this).apply {
@@ -407,7 +549,7 @@ class EditProfilActivity : AppCompatActivity() {
             setSelection(current.length)
             setTextColor(Color.parseColor("#1A1A1A"))
             setHintTextColor(Color.parseColor("#AACABB"))
-            setPadding((16*dp).toInt(), (14*dp).toInt(), (16*dp).toInt(), (14*dp).toInt())
+            setPadding((16 * dp).toInt(), (14 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt())
             background = makeInputBg("#0D7A45")
         }
         inputLayout.addView(etInput)
@@ -416,7 +558,7 @@ class EditProfilActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity     = Gravity.END
             weightSum   = 2f
-            setPadding((24*dp).toInt(), (16*dp).toInt(), (24*dp).toInt(), (24*dp).toInt())
+            setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), (24 * dp).toInt())
         }
         val btnBatal = TextView(this).apply {
             text     = "Batal"
@@ -426,11 +568,11 @@ class EditProfilActivity : AppCompatActivity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
-                setStroke((2*dp).toInt(), Color.parseColor("#0D7A45"))
+                setStroke((2 * dp).toInt(), Color.parseColor("#0D7A45"))
                 cornerRadius = 50f * dp
             }
-            layoutParams = LinearLayout.LayoutParams(0, (48*dp).toInt(), 1f).apply {
-                marginEnd = (8*dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f).apply {
+                marginEnd = (8 * dp).toInt()
             }
         }
         val btnSimpan = TextView(this).apply {
@@ -443,8 +585,8 @@ class EditProfilActivity : AppCompatActivity() {
                 setColor(Color.parseColor("#0D7A45"))
                 cornerRadius = 50f * dp
             }
-            layoutParams = LinearLayout.LayoutParams(0, (48*dp).toInt(), 1f).apply {
-                marginStart = (8*dp).toInt()
+            layoutParams = LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f).apply {
+                marginStart = (8 * dp).toInt()
             }
         }
         btnLayout.addView(btnBatal)

@@ -10,6 +10,7 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
+import com.example.nutriSee.ProfilActivity              // ← FIX DI SINI
 import com.example.nutriSee.databinding.FragmentTambahDataBinding
 
 class TambahDataFragment : Fragment() {
@@ -104,7 +105,7 @@ class TambahDataFragment : Fragment() {
             parentFragmentManager.popBackStack()
         }
         binding.navProfil.setOnClickListener {
-            val intent = Intent(requireContext(), ProfilActivity::class.java)
+            val intent = Intent(requireContext(),ProfilActivity::class.java)
             intent.putExtra("USER_ID", userId)
             startActivity(intent)
         }

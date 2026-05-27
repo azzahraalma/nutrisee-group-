@@ -1,6 +1,5 @@
-package com.example.nutriSee.ui
+package com.example.nutriSee
 
-import com.example.nutriSee.ui.adapter.WeekDateAdapter
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -10,9 +9,10 @@ import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.example.nutriSee.R
+import com.example.nutriSee.data.model.DiaryViewModel          // ← TAMBAHKAN INI
 import com.example.nutriSee.databinding.FragmentDiaryBinding
 import com.example.nutriSee.ui.adapter.DiaryAdapter
+import com.example.nutriSee.ui.adapter.WeekDateAdapter
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -24,7 +24,6 @@ class DiaryFragment : Fragment() {
     private var _binding: FragmentDiaryBinding? = null
     private val binding get() = _binding!!
 
-    // Pakai AndroidViewModel factory karena DiaryViewModel butuh Application context
     private val viewModel: DiaryViewModel by viewModels {
         androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(
             requireActivity().application
@@ -62,7 +61,6 @@ class DiaryFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         hideFab()
-        // Refresh data setiap kali balik ke fragment ini (misal setelah tambah makanan/aktivitas)
         viewModel.selectDate(viewModel.selectedDate.value ?: viewModel.getTodayString())
     }
 
@@ -96,7 +94,6 @@ class DiaryFragment : Fragment() {
         val dayNames = listOf("MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB")
         val cal      = Calendar.getInstance()
 
-        // Mundur ke Senin minggu ini
         while (cal.get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) {
             cal.add(Calendar.DAY_OF_YEAR, -1)
         }

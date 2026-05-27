@@ -17,7 +17,6 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Gemini API Key dari local.properties
         val localProperties = org.jetbrains.kotlin.konan.properties.Properties()
         val localPropertiesFile = rootProject.file("local.properties")
         if (localPropertiesFile.exists()) {
@@ -78,6 +77,12 @@ dependencies {
     implementation(libs.androidx.navigation.ui.ktx)
 
     implementation("androidx.cardview:cardview:1.0.0")
+
+    // CameraX
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

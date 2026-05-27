@@ -55,12 +55,39 @@ class TambahMakananFragment : Fragment() {
         setupKategoriChips()
         setupPorsiControl()
         setupSearchInput()
+        setupScanButton()
         setupTambahButton()
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun setupScanButton() {
+        binding.btnScanMakanan.setOnClickListener {
+            openScanFragment()
+        }
+    }
+
+    private fun openScanFragment() {
+        val scanFragment = ScanMakananFragment().apply {
+            onFoodAnalyzed = { nutrition ->
+                selectedNutrition = nutrition
+                isSelectingItem = true
+                binding.etNamaMakanan.setText(nutrition.foodName)
+                binding.etNamaMakanan.setSelection(nutrition.foodName.length)
+                isSelectingItem = false
+                updateNutritionDisplay()
+                showNutritionCards()
+            }
+        }
+
+        // Pakai parentFragmentManager + container ID dari Activity
+        requireActivity().supportFragmentManager.beginTransaction()
+            .add(android.R.id.content, scanFragment)
+            .addToBackStack("scan")
+            .commit()
     }
 
     private fun setupKategoriChips() {
@@ -261,10 +288,9 @@ class TambahMakananFragment : Fragment() {
                 .addOnSuccessListener {
                     Toast.makeText(
                         requireContext(),
-                        "✅ ${scaled.foodName} ($porsi porsi) berhasil ditambahkan!",
+                        "${scaled.foodName} ($porsi porsi) berhasil ditambahkan!",
                         Toast.LENGTH_SHORT
                     ).show()
-                    // Panggil langsung parentFragment (TambahDataFragment) untuk pop semua
                     (parentFragment as? TambahDataFragment)?.onDataSaved()
                 }
                 .addOnFailureListener { e ->

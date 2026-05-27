@@ -6,10 +6,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import com.example.nutriSee.data.AppDatabase
-import com.example.nutriSee.ui.HomeActivity
-import kotlinx.coroutines.launch
+import com.example.nutriSee.HomeActivity
 
 @SuppressLint("CustomSplashScreen")
 class SplashActivity : AppCompatActivity() {
@@ -37,22 +34,37 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun checkSession(userId: Int) {
-        val db = AppDatabase.getInstance(this)
-        lifecycleScope.launch {
-            val profile = db.userProfileDao().getProfileByUserId(userId)
-            val intent = if (profile != null) {
-                Intent(this@SplashActivity, HomeActivity::class.java).apply {
-                    putExtra("USER_ID", userId)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-            } else {
-                Intent(this@SplashActivity, LengkapiProfilActivity::class.java).apply {
-                    putExtra("USER_ID", userId)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-            }
-            startActivity(intent)
+        val uid = FirebaseManager.auth.currentUser?.uid ?: run {
+            // Tidak ada user Firebase yang login, arahkan ke Login
+            startActivity(Intent(this, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            })
             finish()
+            return
         }
+
+        FirebaseManager.db.collection("users")
+            .document(uid)
+            .collection("profile")
+            .document("data")
+            .get()
+            .addOnSuccessListener { doc ->
+                val intent = if (doc.exists()) {
+                    Intent(this, HomeActivity::class.java)
+                } else {
+                    Intent(this, LengkapiProfilActivity::class.java)
+                }
+                intent.putExtra("USER_ID", userId)
+                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                startActivity(intent)
+                finish()
+            }
+            .addOnFailureListener {
+                // Gagal fetch, fallback ke Login
+                startActivity(Intent(this, LoginActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                })
+                finish()
+            }
     }
 }

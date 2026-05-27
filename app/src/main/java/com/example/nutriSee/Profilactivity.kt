@@ -1,14 +1,10 @@
-package com.example.nutriSee.ui
+package com.example.nutriSee
 
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.example.nutriSee.FirebaseManager
-import com.example.nutriSee.LoginActivity
-import com.example.nutriSee.R
-import com.example.nutriSee.SessionManager
 import com.example.nutriSee.databinding.ActivityProfilBinding
 
 class ProfilActivity : AppCompatActivity() {
@@ -91,7 +87,6 @@ class ProfilActivity : AppCompatActivity() {
 
         binding.navProfil.setOnClickListener { }
 
-        // TOMBOL LOGOUT
         binding.btnLogout.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Keluar")

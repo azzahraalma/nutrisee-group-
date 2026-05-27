@@ -13,7 +13,6 @@ sealed class DiaryItem {
     val waktuFormatted: String
         get() = SimpleDateFormat("HH.mm", Locale.getDefault()).format(Date(waktuMs))
 
-    // ---- Makanan ----//
     data class Makanan(
         val id: Long,
         val nama: String,
@@ -23,7 +22,6 @@ sealed class DiaryItem {
         override val waktuMs: Long
     ) : DiaryItem()
 
-    // ---- Aktivitas ----//
     data class Aktivitas(
         val id: Long,
         val nama: String,
