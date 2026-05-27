@@ -26,6 +26,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "nutrisee_app"
+rootProject.name = "NutriSee_group"
 
-include(":app")
+include(":nutrisee")

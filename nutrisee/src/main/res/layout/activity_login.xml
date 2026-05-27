@@ -195,7 +195,7 @@
             android:text="Belum Punya Akun? Daftar"
             android:layout_marginTop="20dp"
             android:textColor="#FFFFFFFF"
-            android:textSize="16sp" />
+            android:textSize="16sp
 
     </LinearLayout>
 
